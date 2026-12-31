@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generator LKS, Try Out UTBK/TKA & Lembar Ujian</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Serif:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Pengaturan dasar UI */
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    /* Scrollbar rapi */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Font area kertas */
+    .paper-font-serif { font-family: 'Noto Serif', 'Times New Roman', serif; }
+    .paper-font-sans { font-family: 'Inter', Arial, sans-serif; }
+
+    /* Simulasi lembaran kertas */
+    .paper-sheet {
+      background: #ffffff;
+      color: #000000;
+      box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.15), 0 0 0 1px rgba(15, 23, 42, 0.05);
+      margin: 0 auto 2rem auto;
+      padding: 12mm 14mm;
+      box-sizing: border-box;
+      position: relative;
+      transition: width 0.2s ease;
+    }
+    .paper-a4 { width: 210mm; min-height: 297mm; }
+    .paper-f4 { width: 215mm; min-height: 330mm; }
+
+    @media (max-width: 900px) {
+      .paper-a4, .paper-f4 {
+        width: 100%;
+        min-height: auto;
+        padding: 16px;
+      }
+    }
+
+    /* Tata letak kolom soal */
+    .exam-two-col {
+      column-count: 2;
+      column-gap: 7mm;
+      column-rule: 1px solid #cbd5e1;
+    }
+    .exam-one-col {
+      column-count: 1;
+    }
+
+    /* Cegah soal terpotong di tengah kolom atau halaman */
+    .question-item {
+      break-inside: avoid;
+      page-break-inside: avoid;
+      -webkit-column-break-inside: avoid;
+      margin-bottom: 11px;
+    }
+
+    /* Pemisah halaman otomatis khusus Kunci Jawaban */
+    .answer-key-page {
+      break-before: page;
+      page-break-before: always;
+    }
+
+    /* Garis ganda Kop Surat Sekolah */
+    .kop-divider {
+      border-top: 3px solid #000000;
+      border-bottom: 1px solid #000000;
+      height: 3px;
+      margin-top: 6px;
+      margin-bottom: 10px;
+    }
+
+    /* Heading bagian */
+    .section-heading {
+      column-span: all;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    /* Watermark / Tanda Air di layar */
+    .watermark-layer-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+    .paper-content-layer {
+      position: relative;
+      z-index: 1;
+    }
+    .print-watermark-fixed {
+      display: none;
+    }
+
+    /* Gaya khusus cetak / Save as PDF */
+    @media print {
+      @page {
+        margin: 10mm 12mm;
+      }
+
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .no-print { display: none !important; }
+
+      #previewContainer {
+        display: block !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        height: auto !important;
+        background: transparent !important;
+      }
+
+      .paper-sheet {
+        box-shadow: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        min-height: auto !important;
+        border: none !important;
+      }
+
+      .exam-two-col {
+        column-count: 2;
+        column-gap: 7mm;
+        column-rule: 0.75pt solid #94a3b8;
+      }
+
+      .question-item {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+
+      .answer-key-page {
+        break-before: page !important;
+        page-break-before: always !important;
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+      }
+
+      .print-divider-preview { display: none !important; }
+
+      /* Watermark tampil di setiap halaman hasil cetak PDF */
+      .watermark-layer-screen { display: none !important; }
+      .print-watermark-fixed {
+        display: flex !important;
+        position: fixed !important;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        z-index: 0;
+        width: 100vw;
+        height: 100vh;
+      }
+    }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+  <!-- Watermark khusus saat Print / Save as PDF (muncul di semua halaman) -->
+  <div id="printWatermarkContainer" class="print-watermark-fixed"></div>
+
+  <!-- Navbar Atas -->
+  <header class="no-print bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-3 shrink-0 z-20">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight">Generator LKS, Try Out & Ujian</h1>
+        <p class="text-[11px] sm:text-xs text-slate-500">UTBK • TKA • PTS/PAS • PG, PGK, Isian, B/S, Menjodohkan • Watermark</p>
+      </div>
+    </div>
+
+    <!-- Switch View Mobile -->
+    <div class="flex lg:hidden bg-slate-100 p-1 rounded-lg">
+      <button id="btnMobileEditor" onclick="setMobileView('editor')" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm">Editor</button>
+      <button id="btnMobilePreview" onclick="setMobileView('preview')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600">Preview</button>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button onclick="openHelpModal()" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        Template Prompt AI
+      </button>
+      <button onclick="handlePrintPDF()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] rounded-lg shadow-sm transition">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+        </svg>
+        <span>Cetak / Unduh PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast -->
+  <div id="toast" class="no-print fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div id="toastInner" class="bg-slate-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+      <span id="toastText">Berhasil!</span>
+    </div>
+  </div>
+
+  <!-- Workspace -->
+  <main class="flex-1 flex overflow-hidden">
+
+    <!-- Panel Kiri: Editor -->
+    <aside id="editorPanel" class="no-print w-full lg:w-[420px] xl:w-[460px] bg-white border-r border-slate-200 flex flex-col shrink-0 h-full overflow-hidden">
+      <!-- Tabs -->
+      <div class="grid grid-cols-3 border-b border-slate-200 bg-slate-50 px-2 pt-2 gap-1 shrink-0">
+        <button id="tabBtnKop" onclick="switchTab('kop')" class="py-2 text-xs font-semibold rounded-t-lg border border-b-0 border-slate-200 bg-white text-indigo-600 transition">
+          1. Kop Surat
+        </button>
+        <button id="tabBtnJson" onclick="switchTab('json')" class="py-2 text-xs font-semibold rounded-t-lg border border-transparent text-slate-600 hover:text-slate-900 transition">
+          2. Input JSON
+        </button>
+        <button id="tabBtnLayout" onclick="switchTab('layout')" class="py-2 text-xs font-semibold rounded-t-lg border border-transparent text-slate-600 hover:text-slate-900 transition">
+          3. Tampilan & Watermark
+        </button>
+      </div>
+
+      <!-- Konten Tabs -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-5">
+
+        <!-- TAB 1: KOP SURAT & PRESET -->
+        <section id="tabKop" class="space-y-4">
+          <!-- Preset Cepat -->
+          <div>
+            <label class="block text-xs font-bold text-slate-800 mb-1.5">Pilih Format / Mode Ujian</label>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              <button onclick="applyExamPreset('utbk')" class="px-2.5 py-2 text-[11px] font-semibold rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition text-left">
+                🎯 Try Out UTBK
+              </button>
+              <button onclick="applyExamPreset('tka')" class="px-2.5 py-2 text-[11px] font-semibold rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition text-left">
+                🧠 Try Out TKA
+              </button>
+              <button onclick="applyExamPreset('pas')" class="px-2.5 py-2 text-[11px] font-semibold rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition text-left">
+                📘 PAS / UAS
+              </button>
+              <button onclick="applyExamPreset('pts')" class="px-2.5 py-2 text-[11px] font-semibold rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition text-left">
+                📗 PTS / UTS
+              </button>
+              <button onclick="applyExamPreset('lks')" class="px-2.5 py-2 text-[11px] font-semibold rounded-lg border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 transition text-left">
+                📝 LKS / Latihan
+              </button>
+              <button onclick="applyExamPreset('penelitian')" class="px-2.5 py-2 text-[11px] font-semibold rounded-lg border border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100 transition text-left">
+                🔬 Penelitian Guru
+              </button>
+            </div>
+          </div>
+
+          <!-- Upload Logo -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="border border-dashed border-slate-300 rounded-xl p-3 text-center hover:bg-slate-50 transition">
+              <p class="text-[11px] font-semibold text-slate-700 mb-2">Logo Kiri (Sekolah)</p>
+              <div class="flex flex-col items-center gap-2">
+                <img id="previewLogoLeftInput" src="" alt="Logo Kiri" class="w-12 h-12 object-contain rounded border border-slate-200 bg-white hidden" />
+                <div id="placeholderLogoLeftInput" class="w-12 h-12 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center text-[10px]">Kosong</div>
+                <div class="flex gap-1.5">
+                  <label class="cursor-pointer px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-medium rounded-lg">
+                    Pilih
+                    <input type="file" accept="image/*" class="hidden" onchange="handleLogoUpload(event, 'left')" />
+                  </label>
+                  <button onclick="removeLogo('left')" id="btnRemoveLeft" class="hidden px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-medium rounded-lg">Hapus</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="border border-dashed border-slate-300 rounded-xl p-3 text-center hover:bg-slate-50 transition">
+              <p class="text-[11px] font-semibold text-slate-700 mb-2">Logo Kanan (Opsional)</p>
+              <div class="flex flex-col items-center gap-2">
+                <img id="previewLogoRightInput" src="" alt="Logo Kanan" class="w-12 h-12 object-contain rounded border border-slate-200 bg-white hidden" />
+                <div id="placeholderLogoRightInput" class="w-12 h-12 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center text-[10px]">Kosong</div>
+                <div class="flex gap-1.5">
+                  <label class="cursor-pointer px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-medium rounded-lg">
+                    Pilih
+                    <input type="file" accept="image/*" class="hidden" onchange="handleLogoUpload(event, 'right')" />
+                  </label>
+                  <button onclick="removeLogo('right')" id="btnRemoveRight" class="hidden px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-medium rounded-lg">Hapus</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Instansi Induk / Yayasan</label>
+              <input id="instansiInduk" type="text" value="PEMERINTAH KABUPATEN JEMBER • DINAS PENDIDIKAN" oninput="renderDocument()" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Sekolah / Lembaga</label>
+              <input id="namaSekolah" type="text" value="SMP NEGERI 1 AMBULU" oninput="renderDocument()" class="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Alamat & Kontak Sekolah</label>
+              <input id="alamatSekolah" type="text" value="Jl. Mastrip No. 12, Ambulu, Jember, Jawa Timur 68172 • Telp. (0336) 881234" oninput="renderDocument()" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+
+            <hr class="border-slate-200" />
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Judul Acara / Jenis Ujian</label>
+              <input id="judulUjian" type="text" value="TRY OUT TES KEMAMPUAN AKADEMIK (TKA) & UTBK" oninput="renderDocument()" class="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Tahun Ajaran</label>
+                <input id="tahunAjaran" type="text" value="2026/2027" oninput="renderDocument()" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Mata Pelajaran / Subtes</label>
+                <input id="mataPelajaran" type="text" value="Penalaran Umum & Literasi" oninput="renderDocument()" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Kelas / Paket Soal</label>
+                <input id="kelasSemester" type="text" value="XII / Paket A-01" oninput="renderDocument()" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Alokasi Waktu</label>
+                <input id="alokasiWaktu" type="text" value="90 Menit" oninput="renderDocument()" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
+              </div>
+              <div class="col-span-2">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Hari / Tanggal</label>
+                <input id="hariTanggal" type="text" value="Kamis, 31 Desember 2026" oninput="renderDocument()" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Petunjuk Umum</label>
+              <textarea id="petunjukUmum" rows="2" oninput="renderDocument()" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none">Bacalah setiap soal dengan teliti. Kerjakan sesuai tipe soal: Pilihan Ganda, Pilihan Ganda Kompleks (pilih lebih dari satu), Benar/Salah, Menjodohkan, dan Isian.</textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: INPUT JSON -->
+        <section id="tabJson" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xs font-bold text-slate-800">Data Soal (JSON)</h2>
+              <p id="questionStats" class="text-[11px] text-emerald-600 font-medium">Siap digunakan</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <label class="cursor-pointer px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium rounded-lg transition">
+                Unggah .json
+                <input type="file" accept=".json,application/json" class="hidden" onchange="handleJsonFileUpload(event)" />
+              </label>
+              <button onclick="loadSample('mixed')" class="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-medium rounded-lg transition">Lengkap (5 Tipe)</button>
+              <button onclick="loadSample('bulk30')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium rounded-lg transition">Contoh 30</button>
+            </div>
+          </div>
+
+          <div id="jsonErrorBox" class="hidden bg-red-50 border border-red-200 text-red-700 text-[11px] p-2.5 rounded-xl font-mono break-all"></div>
+
+          <textarea id="jsonInput" spellcheck="false" oninput="handleJsonChange()" class="w-full h-[360px] p-3 font-mono text-[11px] leading-relaxed bg-slate-900 text-emerald-300 rounded-xl border border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none resize-y"></textarea>
+
+          <div class="flex items-center justify-between gap-2">
+            <button onclick="formatJsonInput()" class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">Rapikan JSON</button>
+            <button onclick="openHelpModal()" class="px-3 py-1.5 text-xs font-medium bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg transition">Salin Prompt AI</button>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-600 space-y-1">
+            <p class="font-semibold text-slate-800">Tipe soal yang didukung otomatis:</p>
+            <p>• <code class="bg-white px-1 rounded border">"pg"</code> — Pilihan Ganda (A–E)</p>
+            <p>• <code class="bg-white px-1 rounded border">"pgk"</code> — Pilihan Ganda Kompleks (kotak centang, boleh &gt;1 jawaban)</p>
+            <p>• <code class="bg-white px-1 rounded border">"bs"</code> — Benar / Salah (tabel pernyataan atau satu pernyataan)</p>
+            <p>• <code class="bg-white px-1 rounded border">"menjodohkan"</code> — Menjodohkan Premis & Pilihan Pasangan</p>
+            <p>• <code class="bg-white px-1 rounded border">"isian"</code> — Isian Singkat dengan garis jawab</p>
+            <p>• <code class="bg-white px-1 rounded border">"essay"</code> — Uraian panjang</p>
+            <p>• <code class="bg-white px-1 rounded border">"gambar"</code> — Opsional! Masukkan URL gambar langsung (mis. <code class="bg-white px-1 rounded border">https://i.imgur.com/xxxx.png</code>) di soal mana saja.</p>
+          </div>
+        </section>
+
+        <!-- TAB 3: TAMPILAN & WATERMARK -->
+        <section id="tabLayout" class="hidden space-y-5">
+          <!-- Pengaturan Kertas & Tipografi -->
+          <div class="space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Kertas & Tata Letak</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Ukuran Kertas</label>
+                <select id="paperSize" onchange="renderDocument()" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white outline-none">
+                  <option value="a4">A4 (210 × 297 mm)</option>
+                  <option value="f4">F4 / Folio (215 × 330 mm)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Kolom Soal</label>
+                <select id="columnMode" onchange="renderDocument()" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white outline-none">
+                  <option value="2">2 Kolom (LKS / Ujian)</option>
+                  <option value="1">1 Kolom (Penuh)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Jenis Font</label>
+                <select id="paperFont" onchange="renderDocument()" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white outline-none">
+                  <option value="sans">Inter (Modern / UTBK)</option>
+                  <option value="serif">Noto Serif (Klasik Ujian)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Ukuran Huruf (<span id="fontSizeLabel">9.5pt</span>)</label>
+                <input id="fontSizeRange" type="range" min="8" max="12" step="0.5" value="9.5" oninput="renderDocument()" class="w-full accent-indigo-600 mt-2" />
+              </div>
+            </div>
+
+            <div class="space-y-2 pt-1">
+              <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input id="showStudentBox" type="checkbox" checked onchange="renderDocument()" class="rounded accent-indigo-600 w-4 h-4" />
+                Tampilkan kotak identitas peserta (Nama, NIS/No. Peserta, Kelas)
+              </label>
+              <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input id="showTypeBadge" type="checkbox" checked onchange="renderDocument()" class="rounded accent-indigo-600 w-4 h-4" />
+                Tampilkan label tipe soal kecil (PG, PGK, B/S, dll)
+              </label>
+              <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input id="showAnswerKey" type="checkbox" checked onchange="renderDocument()" class="rounded accent-indigo-600 w-4 h-4" />
+                Buat halaman <strong>Kunci Jawaban</strong> otomatis di halaman baru
+              </label>
+              <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input id="showExplanation" type="checkbox" checked onchange="renderDocument()" class="rounded accent-indigo-600 w-4 h-4" />
+                Sertakan pembahasan di halaman Kunci Jawaban
+              </label>
+            </div>
+          </div>
+
+          <hr class="border-slate-200" />
+
+          <!-- Pengaturan Tanda Air / Watermark -->
+          <div class="space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-xs font-bold text-slate-800">Tanda Air (Watermark) PDF</h3>
+                <p class="text-[11px] text-slate-500">Jaga privasi dokumen dengan logo atau teks di tengah halaman.</p>
+              </div>
+              <input id="watermarkEnabled" type="checkbox" checked onchange="renderDocument()" class="rounded accent-indigo-600 w-4 h-4 cursor-pointer" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Jenis Tanda Air</label>
+              <select id="watermarkType" onchange="renderDocument()" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white outline-none">
+                <option value="logo">Logo Sekolah (Otomatis dari Logo Kiri)</option>
+                <option value="text">Teks Kustom (Miring di Tengah)</option>
+                <option value="both">Logo Sekolah + Teks Kustom</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Teks Tanda Air</label>
+              <input id="watermarkText" type="text" value="DOKUMEN RAHASIA • SMP NEGERI 1 AMBULU" oninput="renderDocument()" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white outline-none" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Transparansi (<span id="wmOpacityLabel">8%</span>)</label>
+                <input id="watermarkOpacity" type="range" min="3" max="30" step="1" value="8" oninput="renderDocument()" class="w-full accent-indigo-600" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Ukuran (<span id="wmSizeLabel">260px</span>)</label>
+                <input id="watermarkSize" type="range" min="140" max="420" step="10" value="260" oninput="renderDocument()" class="w-full accent-indigo-600" />
+              </div>
+            </div>
+
+            <p class="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+              💡 Tip: Jika belum mengunggah logo sekolah, tanda air otomatis menampilkan teks kustom atau lambang contoh yang bisa kamu ganti kapan saja.
+            </p>
+          </div>
+        </section>
+
+      </div>
+    </aside>
+
+    <!-- Panel Kanan: Pratinjau Kertas -->
+    <section id="previewContainer" class="hidden lg:block flex-1 overflow-y-auto bg-slate-200/80 p-4 sm:p-6">
+      <div id="paperRoot"></div>
+    </section>
+
+  </main>
+
+  <!-- Modal Template Prompt AI -->
+  <div id="helpModal" class="no-print fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Template Prompt AI untuk Generate JSON Soal</h2>
+          <p class="text-xs text-slate-500">Salin prompt ini ke ChatGPT / Gemini agar hasil JSON langsung kompatibel dengan semua tipe soal.</p>
+        </div>
+        <button onclick="closeHelpModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-3">
+        <pre id="aiPromptText" class="bg-slate-900 text-emerald-300 p-4 rounded-xl text-[11px] font-mono overflow-x-auto whitespace-pre-wrap leading-relaxed"></pre>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+        <button onclick="copyAiPrompt()" class="px-4 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg">Salin Prompt</button>
+        <button onclick="closeHelpModal()" class="px-4 py-2 text-xs font-semibold bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State aplikasi
+    let appState = {
+      logoLeft: '',
+      logoRight: '',
+      questions: [],
+      presetTheme: 'tka'
+    };
+
+    // Data contoh lengkap 5 tipe soal (PG, PGK, Benar/Salah, Menjodohkan, Isian) + Uraian
+    const mixedSampleQuestions = [
+      {
+        bagian: "A. PILIHAN GANDA & LITERASI",
+        tipe: "pg",
+        pertanyaan: "Perhatikan pernyataan berikut: Semua siswa yang rajin berlatih akan memahami pola soal. Sebagian siswa kelas XII mengikuti Try Out UTBK dan rajin berlatih. Simpulan yang paling tepat adalah...",
+        opsi: {
+          A: "Semua siswa yang mengikuti Try Out UTBK pasti lulus PTN.",
+          B: "Sebagian siswa kelas XII akan memahami pola soal.",
+          C: "Tidak ada siswa kelas XII yang rajin berlatih.",
+          D: "Semua siswa kelas XII mengikuti Try Out UTBK.",
+          E: "Sebagian siswa tidak perlu berlatih untuk memahami pola soal."
+        },
+        kunci: "B",
+        pembahasan: "Karena sebagian siswa kelas XII rajin berlatih dan semua yang rajin berlatih memahami pola soal, maka sebagian siswa kelas XII akan memahami pola soal."
+      },
+      {
+        bagian: "A. PILIHAN GANDA & LITERASI",
+        tipe: "pg",
+        pertanyaan: "Jika 3x + 5 = 20, maka nilai dari 2x - 1 adalah...",
+        gambar: "https://placehold.co/420x150/eef2ff/3730a3?text=Contoh+Gambar+Soal+(Link+Imgur)",
+        opsi: {
+          A: "7",
+          B: "9",
+          C: "11",
+          D: "13",
+          E: "15"
+        },
+        kunci: "B",
+        pembahasan: "3x = 15 → x = 5. Maka 2(5) - 1 = 9."
+      },
+      {
+        bagian: "B. PILIHAN GANDA KOMPLEKS (Pilih lebih dari satu)",
+        tipe: "pgk",
+        pertanyaan: "Manakah di antara pernyataan berikut yang termasuk sumber energi terbarukan ramah lingkungan? (Berilah tanda centang pada semua jawaban yang benar)",
+        opsi: {
+          A: "Panel surya (tenaga matahari)",
+          B: "Batu bara",
+          C: "Turbin angin (PLTB)",
+          D: "Minyak bumi",
+          E: "Panas bumi (geotermal)"
+        },
+        kunci: ["A", "C", "E"],
+        pembahasan: "Energi terbarukan berasal dari alam yang terus diperbarui seperti matahari, angin, dan panas bumi."
+      },
+      {
+        bagian: "B. PILIHAN GANDA KOMPLEKS (Pilih lebih dari satu)",
+        tipe: "pgk",
+        pertanyaan: "Dari bilangan berikut, manakah yang merupakan bilangan prima?",
+        opsi: {
+          A: "11",
+          B: "15",
+          C: "17",
+          D: "21",
+          E: "23"
+        },
+        kunci: ["A", "C", "E"],
+        pembahasan: "11, 17, dan 23 hanya memiliki dua faktor yaitu 1 dan dirinya sendiri."
+      },
+      {
+        bagian: "C. BENAR / SALAH",
+        tipe: "bs",
+        pertanyaan: "Tentukan apakah setiap pernyataan berikut Benar (B) atau Salah (S) terkait pemanasan global dan ekosistem:",
+        pernyataan: [
+          "Fotosintesis pada tumbuhan menyerap karbon dioksida (CO₂) dari udara.",
+          "Lapisan ozon berfungsi menahan seluruh cahaya tampak dari matahari.",
+          "Penggunaan kendaraan listrik secara massal dapat membantu menekan emisi gas buang lokal."
+        ],
+        kunci: ["B", "S", "B"],
+        pembahasan: "Lapisan ozon menyerap radiasi UV, bukan seluruh cahaya tampak."
+      },
+      {
+        bagian: "D. MENJODOHKAN",
+        tipe: "menjodohkan",
+        pertanyaan: "Jodohkan istilah besaran fisika pada kolom kiri dengan satuan SI yang tepat pada kolom kanan:",
+        kiri: [
+          "Gaya",
+          "Energi / Usaha",
+          "Daya"
+        ],
+        kanan: [
+          "A. Joule (J)",
+          "B. Watt (W)",
+          "C. Newton (N)",
+          "D. Pascal (Pa)"
+        ],
+        kunci: ["1-C", "2-A", "3-B"],
+        pembahasan: "Satuan SI gaya adalah Newton, usaha/energi adalah Joule, dan daya adalah Watt."
+      },
+      {
+        bagian: "E. ISIAN SINGKAT",
+        tipe: "isian",
+        pertanyaan: "Ibukota Provinsi Jawa Timur adalah kota...",
+        kunci: "Surabaya",
+        pembahasan: "Surabaya merupakan ibukota Provinsi Jawa Timur."
+      },
+      {
+        bagian: "E. ISIAN SINGKAT",
+        tipe: "isian",
+        pertanyaan: "Organel sel tumbuhan yang berperan sebagai tempat berlangsungnya fotosintesis adalah...",
+        kunci: "Kloroplas",
+        pembahasan: "Kloroplas mengandung klorofil untuk menyerap energi cahaya."
+      },
+      {
+        bagian: "F. URAIAN",
+        tipe: "essay",
+        pertanyaan: "Jelaskan secara singkat 2 strategi efektif dalam mengatur waktu saat mengerjakan soal Try Out UTBK agar seluruh subtes selesai tepat waktu!",
+        kunci: "Kerjakan soal mudah terlebih dahulu dan alokasikan batas waktu per subtes.",
+        pembahasan: "Manajemen waktu mencegah kehabisan waktu pada soal sulit dan memaksimalkan skor."
+      }
+    ];
+
+    const aiPromptTemplate = `Buatkan saya soal ujian dalam format JSON murni (tanpa teks tambahan di luar JSON) dengan struktur array seperti berikut. Saya ingin total [JUMLAH] soal untuk mata pelajaran [MAPEL] kelas [KELAS]:
+
+[
+  {
+    "bagian": "A. PILIHAN GANDA",
+    "tipe": "pg",
+    "pertanyaan": "Tulis pertanyaan pilihan ganda...",
+    "gambar": "https://i.imgur.com/CONTOH.png",
+    "opsi": { "A": "...", "B": "...", "C": "...", "D": "...", "E": "..." },
+    "kunci": "A",
+    "pembahasan": "Penjelasan singkat..."
+  },
+  {
+    "bagian": "B. PILIHAN GANDA KOMPLEKS",
+    "tipe": "pgk",
+    "pertanyaan": "Pilih lebih dari satu jawaban yang benar...",
+    "opsi": { "A": "...", "B": "...", "C": "...", "D": "..." },
+    "kunci": ["A", "C"],
+    "pembahasan": "Penjelasan singkat..."
+  },
+  {
+    "bagian": "C. BENAR / SALAH",
+    "tipe": "bs",
+    "pertanyaan": "Tentukan Benar (B) atau Salah (S) untuk setiap pernyataan:",
+    "pernyataan": ["Pernyataan 1", "Pernyataan 2"],
+    "kunci": ["B", "S"],
+    "pembahasan": "Penjelasan singkat..."
+  },
+  {
+    "bagian": "D. MENJODOHKAN",
+    "tipe": "menjodohkan",
+    "pertanyaan": "Jodohkan kolom kiri dengan kanan:",
+    "kiri": ["Premis 1", "Premis 2"],
+    "kanan": ["A. Pilihan A", "B. Pilihan B", "C. Pilihan C"],
+    "kunci": ["1-B", "2-A"],
+    "pembahasan": "Penjelasan singkat..."
+  },
+  {
+    "bagian": "E. ISIAN SINGKAT",
+    "tipe": "isian",
+    "pertanyaan": "Pertanyaan isian singkat...",
+    "kunci": "Jawaban singkat",
+    "pembahasan": "Penjelasan singkat..."
+  },
+  {
+    "bagian": "F. URAIAN",
+    "tipe": "essay",
+    "pertanyaan": "Pertanyaan uraian...",
+    "kunci": "Poin kunci jawaban",
+    "pembahasan": "Penjelasan singkat..."
+  }
+]`;
+
+    // Helper escape HTML untuk keamanan XSS
+    function esc(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Toast notification
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      const inner = document.getElementById('toastInner');
+      const text = document.getElementById('toastText');
+      text.textContent = msg;
+      inner.className = isError
+        ? 'bg-red-600 text-white text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2'
+        : 'bg-slate-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2';
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2600);
+    }
+
+    // Navigasi Tab
+    function switchTab(tab) {
+      const tabs = ['kop', 'json', 'layout'];
+      tabs.forEach(t => {
+        const panel = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1));
+        const btn = document.getElementById('tabBtn' + t.charAt(0).toUpperCase() + t.slice(1));
+        if (t === tab) {
+          panel.classList.remove('hidden');
+          btn.className = 'py-2 text-xs font-semibold rounded-t-lg border border-b-0 border-slate-200 bg-white text-indigo-600 transition';
+        } else {
+          panel.classList.add('hidden');
+          btn.className = 'py-2 text-xs font-semibold rounded-t-lg border border-transparent text-slate-600 hover:text-slate-900 transition';
+        }
+      });
+    }
+
+    // Switch View khusus Mobile
+    function setMobileView(view) {
+      const editor = document.getElementById('editorPanel');
+      const preview = document.getElementById('previewContainer');
+      const btnE = document.getElementById('btnMobileEditor');
+      const btnP = document.getElementById('btnMobilePreview');
+
+      if (view === 'editor') {
+        editor.classList.remove('hidden');
+        preview.classList.add('hidden');
+        btnE.className = 'px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm';
+        btnP.className = 'px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600';
+      } else {
+        editor.classList.add('hidden');
+        preview.classList.remove('hidden');
+        preview.classList.add('block');
+        btnP.className = 'px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-slate-900 shadow-sm';
+        btnE.className = 'px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600';
+      }
+    }
+
+    // Preset Mode Ujian (UTBK, TKA, PAS, PTS, LKS, Penelitian)
+    function applyExamPreset(type) {
+      appState.presetTheme = type;
+      const judul = document.getElementById('judulUjian');
+      const mapel = document.getElementById('mataPelajaran');
+      const font = document.getElementById('paperFont');
+      const petunjuk = document.getElementById('petunjukUmum');
+
+      if (type === 'utbk') {
+        judul.value = 'TRY OUT UTBK - SNBT (TES SKOLASTIK & LITERASI)';
+        mapel.value = 'Penalaran Umum & Literasi Bahasa';
+        font.value = 'sans';
+        petunjuk.value = 'Kerjakan sesuai instruksi masing-masing soal. Tidak ada pengurangan nilai untuk jawaban salah. Pastikan identitas peserta terisi lengkap.';
+      } else if (type === 'tka') {
+        judul.value = 'TRY OUT TES KEMAMPUAN AKADEMIK (TKA)';
+        mapel.value = 'Matematika, Sains & Penalaran';
+        font.value = 'sans';
+        petunjuk.value = 'Perhatikan tipe soal: Pilihan Ganda, Pilihan Ganda Kompleks (pilih lebih dari satu), Benar/Salah, Menjodohkan, dan Isian Singkat.';
+      } else if (type === 'pas') {
+        judul.value = 'PENILAIAN AKHIR SEMESTER (PAS) GANJIL';
+        font.value = 'serif';
+        petunjuk.value = 'Berdoalah sebelum mengerjakan. Pilih jawaban paling tepat dan tuliskan uraian dengan rapi dan jelas.';
+      } else if (type === 'pts') {
+        judul.value = 'PENILAIAN TENGAH SEMESTER (PTS) GENAP';
+        font.value = 'serif';
+        petunjuk.value = 'Periksa dan bacalah soal dengan teliti sebelum menjawab. Kerjakan soal yang dianggap mudah terlebih dahulu.';
+      } else if (type === 'lks') {
+        judul.value = 'LEMBAR KERJA SISWA (LKS) INTERAKTIF';
+        font.value = 'sans';
+        petunjuk.value = 'Diskusikan bersama kelompok atau kerjakan secara mandiri. Kumpulkan tepat waktu kepada guru pengampu.';
+      } else if (type === 'penelitian') {
+        judul.value = 'LEMBAR INSTRUMEN PENELITIAN GURU';
+        font.value = 'serif';
+        petunjuk.value = 'Lembar ini digunakan untuk keperluan evaluasi dan penelitian pembelajaran. Seluruh jawaban responden dijaga kerahasiaannya.';
+      }
+      renderDocument();
+      showToast('Format berhasil diubah ke mode ' + type.toUpperCase());
+    }
+
+    // Upload Logo
+    function handleLogoUpload(event, side) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        if (side === 'left') {
+          appState.logoLeft = e.target.result;
+          document.getElementById('previewLogoLeftInput').src = e.target.result;
+          document.getElementById('previewLogoLeftInput').classList.remove('hidden');
+          document.getElementById('placeholderLogoLeftInput').classList.add('hidden');
+          document.getElementById('btnRemoveLeft').classList.remove('hidden');
+        } else {
+          appState.logoRight = e.target.result;
+          document.getElementById('previewLogoRightInput').src = e.target.result;
+          document.getElementById('previewLogoRightInput').classList.remove('hidden');
+          document.getElementById('placeholderLogoRightInput').classList.add('hidden');
+          document.getElementById('btnRemoveRight').classList.remove('hidden');
+        }
+        renderDocument();
+        showToast('Logo berhasil ditambahkan!');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeLogo(side) {
+      if (side === 'left') {
+        appState.logoLeft = '';
+        document.getElementById('previewLogoLeftInput').classList.add('hidden');
+        document.getElementById('placeholderLogoLeftInput').classList.remove('hidden');
+        document.getElementById('btnRemoveLeft').classList.add('hidden');
+      } else {
+        appState.logoRight = '';
+        document.getElementById('previewLogoRightInput').classList.add('hidden');
+        document.getElementById('placeholderLogoRightInput').classList.remove('hidden');
+        document.getElementById('btnRemoveRight').classList.add('hidden');
+      }
+      renderDocument();
+    }
+
+    // Upload File JSON
+    function handleJsonFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        document.getElementById('jsonInput').value = e.target.result;
+        handleJsonChange();
+        showToast('File JSON berhasil dimuat!');
+      };
+      reader.readAsText(file);
+    }
+
+    // Muat contoh soal
+    function loadSample(mode) {
+      if (mode === 'mixed') {
+        document.getElementById('jsonInput').value = JSON.stringify(mixedSampleQuestions, null, 2);
+        handleJsonChange();
+        showToast('Contoh 5+ tipe soal dimuat!');
+      } else if (mode === 'bulk30') {
+        const list = [];
+        for (let i = 1; i <= 30; i++) {
+          if (i <= 20) {
+            list.push({
+              bagian: "A. PILIHAN GANDA",
+              tipe: "pg",
+              pertanyaan: `Soal contoh nomor ${i}: Manakah hasil perhitungan yang benar dari ${i} × 2 + 5?`,
+              opsi: { A: `${i*2+3}`, B: `${i*2+5}`, C: `${i*2+7}`, D: `${i*2+9}` },
+              kunci: "B",
+              pembahasan: `${i} × 2 = ${i*2}, ditambah 5 menjadi ${i*2+5}.`
+            });
+          } else if (i <= 25) {
+            list.push({
+              bagian: "B. PILIHAN GANDA KOMPLEKS",
+              tipe: "pgk",
+              pertanyaan: `Soal PGK nomor ${i}: Pilih dua pernyataan yang bernilai benar untuk bilangan ${i}.`,
+              opsi: { A: `Lebih besar dari ${i-2}`, B: `Sama dengan 0`, C: `Bilangan positif`, D: `Bilangan negatif` },
+              kunci: ["A", "C"],
+              pembahasan: `${i} merupakan bilangan positif dan lebih besar dari ${i-2}.`
+            });
+          } else {
+            list.push({
+              bagian: "C. ISIAN SINGKAT",
+              tipe: "isian",
+              pertanyaan: `Tuliskan hasil dari ${i} + ${i} = ...`,
+              kunci: `${i*2}`,
+              pembahasan: `${i} + ${i} = ${i*2}.`
+            });
+          }
+        }
+        document.getElementById('jsonInput').value = JSON.stringify(list, null, 2);
+        handleJsonChange();
+        showToast('Contoh 30 soal berhasil dimuat!');
+      }
+    }
+
+    // Rapikan JSON
+    function formatJsonInput() {
+      try {
+        const parsed = JSON.parse(document.getElementById('jsonInput').value);
+        document.getElementById('jsonInput').value = JSON.stringify(parsed, null, 2);
+        handleJsonChange();
+        showToast('JSON berhasil dirapikan!');
+      } catch (err) {
+        showToast('Format JSON belum valid!', true);
+      }
+    }
+
+    // Parsing JSON
+    function handleJsonChange() {
+      const raw = document.getElementById('jsonInput').value.trim();
+      const errBox = document.getElementById('jsonErrorBox');
+      const stats = document.getElementById('questionStats');
+
+      if (!raw) {
+        appState.questions = [];
+        errBox.classList.add('hidden');
+        stats.textContent = '0 soal';
+        renderDocument();
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(raw);
+        const arr = Array.isArray(parsed) ? parsed : (parsed.soal || parsed.questions || []);
+        if (!Array.isArray(arr)) throw new Error('JSON harus berupa Array [ ... ] atau objek dengan properti "soal".');
+        appState.questions = arr;
+        errBox.classList.add('hidden');
+
+        // Hitung statistik tipe soal
+        const counts = {};
+        arr.forEach(q => {
+          const t = (q.tipe || (q.opsi ? 'pg' : 'essay')).toLowerCase();
+          counts[t] = (counts[t] || 0) + 1;
+        });
+        const detail = Object.entries(counts).map(([k, v]) => `${v} ${k.toUpperCase()}`).join(' • ');
+        stats.textContent = `Total ${arr.length} soal (${detail})`;
+        stats.className = 'text-[11px] text-emerald-600 font-medium';
+        renderDocument();
+      } catch (err) {
+        errBox.textContent = 'Error JSON: ' + err.message;
+        errBox.classList.remove('hidden');
+        stats.textContent = 'Format JSON error';
+        stats.className = 'text-[11px] text-red-600 font-medium';
+      }
+    }
+
+    // Buat HTML untuk Watermark
+    function buildWatermarkHTML(forPrint = false) {
+      const enabled = document.getElementById('watermarkEnabled').checked;
+      if (!enabled) return '';
+
+      const type = document.getElementById('watermarkType').value;
+      const text = esc(document.getElementById('watermarkText').value || 'DOKUMEN RAHASIA');
+      const opacity = parseInt(document.getElementById('watermarkOpacity').value, 10) / 100;
+      const size = parseInt(document.getElementById('watermarkSize').value, 10);
+
+      document.getElementById('wmOpacityLabel').textContent = Math.round(opacity * 100) + '%';
+      document.getElementById('wmSizeLabel').textContent = size + 'px';
+
+      let inner = '';
+      const hasLogo = !!appState.logoLeft;
+
+      if ((type === 'logo' || type === 'both') && hasLogo) {
+        inner += `<img src="${appState.logoLeft}" alt="Watermark" style="width:${size}px; height:${size}px; object-fit:contain; opacity:${opacity}; filter:grayscale(20%);" />`;
+      } else if (type === 'logo' && !hasLogo) {
+        // Fallback jika logo belum diunggah
+        inner += `<div style="font-size:${Math.round(size/10)}px; font-weight:800; letter-spacing:4px; color:#0f172a; opacity:${opacity}; transform:rotate(-32deg); text-align:center; border:3px dashed #0f172a; padding:12px 24px; border-radius:16px;">${text}</div>`;
+      }
+
+      if (type === 'text' || (type === 'both' && text)) {
+        const marginTop = (type === 'both' && hasLogo) ? '14px' : '0px';
+        const rot = (type === 'both' && hasLogo) ? 'rotate(0deg)' : 'rotate(-32deg)';
+        const fSize = (type === 'both' && hasLogo) ? Math.max(14, Math.round(size/16)) : Math.max(18, Math.round(size/11));
+        inner += `<div style="margin-top:${marginTop}; font-size:${fSize}px; font-weight:800; letter-spacing:3px; color:#0f172a; opacity:${opacity}; transform:${rot}; text-align:center; max-width:85%; line-height:1.3;">${text}</div>`;
+      }
+
+      return `<div style="display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; height:100%;">${inner}</div>`;
+    }
+
+    // Label kecil tipe soal
+    function getTypeBadge(tipe) {
+      const map = {
+        pg: { label: 'PG', cls: 'bg-slate-100 text-slate-700 border-slate-300' },
+        pgk: { label: 'PG Kompleks', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+        bs: { label: 'Benar/Salah', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+        menjodohkan: { label: 'Menjodohkan', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+        isian: { label: 'Isian', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+        essay: { label: 'Uraian', cls: 'bg-purple-50 text-purple-700 border-purple-200' }
+      };
+      const info = map[tipe] || map.pg;
+      return `<span class="inline-block text-[8px] font-bold px-1.5 py-0.5 rounded border ${info.cls} ml-1 align-middle">${info.label}</span>`;
+    }
+
+    // Format kunci jawaban agar mudah dibaca
+    function formatKeyDisplay(kunci) {
+      if (Array.isArray(kunci)) return kunci.join(', ');
+      if (kunci === undefined || kunci === null || kunci === '') return '-';
+      return String(kunci);
+    }
+
+    // Render Dokumen Utama + Halaman Kunci Jawaban
+    function renderDocument() {
+      const paperRoot = document.getElementById('paperRoot');
+      const paperSize = document.getElementById('paperSize').value;
+      const columnMode = document.getElementById('columnMode').value;
+      const paperFont = document.getElementById('paperFont').value;
+      const fontSize = document.getElementById('fontSizeRange').value;
+      document.getElementById('fontSizeLabel').textContent = fontSize + 'pt';
+
+      const instansi = esc(document.getElementById('instansiInduk').value);
+      const sekolah = esc(document.getElementById('namaSekolah').value);
+      const alamat = esc(document.getElementById('alamatSekolah').value);
+      const judul = esc(document.getElementById('judulUjian').value);
+      const tahun = esc(document.getElementById('tahunAjaran').value);
+      const mapel = esc(document.getElementById('mataPelajaran').value);
+      const kelas = esc(document.getElementById('kelasSemester').value);
+      const waktu = esc(document.getElementById('alokasiWaktu').value);
+      const tanggal = esc(document.getElementById('hariTanggal').value);
+      const petunjuk = esc(document.getElementById('petunjukUmum').value);
+
+      const showStudentBox = document.getElementById('showStudentBox').checked;
+      const showTypeBadge = document.getElementById('showTypeBadge').checked;
+      const showAnswerKey = document.getElementById('showAnswerKey').checked;
+      const showExplanation = document.getElementById('showExplanation').checked;
+
+      const sizeClass = paperSize === 'f4' ? 'paper-f4' : 'paper-a4';
+      const fontClass = paperFont === 'serif' ? 'paper-font-serif' : 'paper-font-sans';
+      const colClass = columnMode === '2' ? 'exam-two-col' : 'exam-one-col';
+
+      // Update watermark print
+      const wmHTML = buildWatermarkHTML(true);
+      document.getElementById('printWatermarkContainer').innerHTML = wmHTML;
+
+      // Render Kop Surat
+      const logoLeftHTML = appState.logoLeft
+        ? `<img src="${appState.logoLeft}" alt="Logo" class="w-16 h-16 object-contain shrink-0" />`
+        : `<div class="w-16 h-16 shrink-0"></div>`;
+      const logoRightHTML = appState.logoRight
+        ? `<img src="${appState.logoRight}" alt="Logo Kanan" class="w-16 h-16 object-contain shrink-0" />`
+        : `<div class="w-16 h-16 shrink-0"></div>`;
+
+      // Aksen warna judul sesuai mode
+      let bannerStyle = 'border:1.5px solid #0f172a; background:#f8fafc;';
+      if (appState.presetTheme === 'utbk') bannerStyle = 'border:1.5px solid #3730a3; background:#eef2ff; color:#1e1b4b;';
+      if (appState.presetTheme === 'tka') bannerStyle = 'border:1.5px solid #065f46; background:#ecfdf5; color:#064e3b;';
+      if (appState.presetTheme === 'lks') bannerStyle = 'border:1.5px solid #92400e; background:#fffbeb; color:#78350f;';
+
+      // Render Daftar Soal
+      let lastBagian = '';
+      let questionsHTML = '';
+
+      appState.questions.forEach((q, idx) => {
+        const num = idx + 1;
+        const tipe = (q.tipe || (q.opsi ? 'pg' : 'essay')).toLowerCase();
+        const bagian = q.bagian || '';
+
+        if (bagian && bagian !== lastBagian) {
+          lastBagian = bagian;
+          questionsHTML += `
+            <div class="section-heading mt-3 mb-2 pb-1 border-b border-slate-400">
+              <div class="text-[1.02em] font-bold tracking-wide uppercase text-slate-900">${esc(bagian)}</div>
+            </div>
+          `;
+        }
+
+        const badgeHTML = showTypeBadge ? getTypeBadge(tipe) : '';
+        const imgUrl = (q.gambar || q.image || '').trim();
+        const imageHTML = imgUrl ? `
+          <div class="my-1.5">
+            <img src="${esc(imgUrl)}" alt="Gambar soal ${num}" referrerpolicy="no-referrer"
+              class="max-w-full max-h-48 h-auto object-contain rounded border border-slate-200 bg-white"
+              onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='block';" />
+            <div style="display:none;" class="text-[8pt] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+              ⚠️ Gambar gagal dimuat. Pastikan memakai link langsung (berakhiran .jpg / .png / .webp), misalnya <code>https://i.imgur.com/...</code>
+            </div>
+          </div>
+        ` : '';
+        let bodyHTML = '';
+
+        // 1. Pilihan Ganda (PG)
+        if (tipe === 'pg' && q.opsi) {
+          const opts = Object.entries(q.opsi).map(([k, v]) => `
+            <div class="flex items-start gap-1.5 leading-snug">
+              <span class="font-semibold shrink-0">${esc(k)}.</span>
+              <span>${esc(v)}</span>
+            </div>
+          `).join('');
+          bodyHTML = `<div class="mt-1 space-y-0.5 pl-1">${opts}</div>`;
+        }
+
+        // 2. Pilihan Ganda Kompleks (PGK) - Kotak Centang
+        else if (tipe === 'pgk' && q.opsi) {
+          const opts = Object.entries(q.opsi).map(([k, v]) => `
+            <div class="flex items-start gap-1.5 leading-snug">
+              <span class="inline-block w-3 h-3 mt-0.5 border border-slate-800 rounded-[2px] shrink-0"></span>
+              <span><strong class="font-semibold">${esc(k)}.</strong> ${esc(v)}</span>
+            </div>
+          `).join('');
+          bodyHTML = `<div class="mt-1.5 space-y-1 pl-1">${opts}</div>`;
+        }
+
+        // 3. Benar / Salah (B/S)
+        else if (tipe === 'bs') {
+          if (Array.isArray(q.pernyataan) && q.pernyataan.length > 0) {
+            const rows = q.pernyataan.map((p, i) => `
+              <tr>
+                <td class="border border-slate-500 px-1.5 py-1 text-[0.92em] leading-snug">${esc(p)}</td>
+                <td class="border border-slate-500 px-1 py-1 text-center w-8"><span class="inline-block w-3 h-3 border border-slate-700 rounded-full"></span></td>
+                <td class="border border-slate-500 px-1 py-1 text-center w-8"><span class="inline-block w-3 h-3 border border-slate-700 rounded-full"></span></td>
+              </tr>
+            `).join('');
+            bodyHTML = `
+              <table class="w-full border-collapse mt-1.5">
+                <thead>
+                  <tr class="bg-slate-100">
+                    <th class="border border-slate-500 px-1.5 py-0.5 text-left text-[0.88em]">Pernyataan</th>
+                    <th class="border border-slate-500 px-1 py-0.5 text-center text-[0.88em] w-8">B</th>
+                    <th class="border border-slate-500 px-1 py-0.5 text-center text-[0.88em] w-8">S</th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            `;
+          } else {
+            bodyHTML = `
+              <div class="mt-1.5 flex items-center gap-4 pl-1 text-[0.95em]">
+                <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 border border-slate-700 rounded-full"></span> Benar</span>
+                <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 border border-slate-700 rounded-full"></span> Salah</span>
+              </div>
+            `;
+          }
+        }
+
+        // 4. Menjodohkan
+        else if (tipe === 'menjodohkan') {
+          const kiri = Array.isArray(q.kiri) ? q.kiri : [];
+          const kanan = Array.isArray(q.kanan) ? q.kanan : [];
+          const maxLen = Math.max(kiri.length, kanan.length);
+          let rows = '';
+          for (let i = 0; i < maxLen; i++) {
+            const leftText = kiri[i] ? `<strong>${i + 1}.</strong> ${esc(kiri[i])}` : '';
+            const rightText = kanan[i] ? esc(kanan[i]) : '';
+            const answerSlot = kiri[i] ? `<span class="inline-block border border-slate-500 w-7 h-4 rounded-[2px] align-middle"></span>` : '';
+            rows += `
+              <tr>
+                <td class="border border-slate-400 px-1.5 py-1 text-[0.9em] align-top">${leftText}</td>
+                <td class="border border-slate-400 px-1 py-1 text-center align-middle w-9">${answerSlot}</td>
+                <td class="border border-slate-400 px-1.5 py-1 text-[0.9em] align-top">${rightText}</td>
+              </tr>
+            `;
+          }
+          bodyHTML = `
+            <table class="w-full border-collapse mt-1.5">
+              <thead>
+                <tr class="bg-slate-100">
+                  <th class="border border-slate-400 px-1.5 py-0.5 text-left text-[0.85em]">Premis</th>
+                  <th class="border border-slate-400 px-1 py-0.5 text-center text-[0.85em] w-9">Jwb</th>
+                  <th class="border border-slate-400 px-1.5 py-0.5 text-left text-[0.85em]">Pasangan</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          `;
+        }
+
+        // 5. Isian Singkat
+        else if (tipe === 'isian') {
+          bodyHTML = `
+            <div class="mt-2 flex items-end gap-2">
+              <span class="text-[0.9em] font-semibold">Jawaban:</span>
+              <div class="flex-1 border-b border-dashed border-slate-600 h-4"></div>
+            </div>
+          `;
+        }
+
+        // 6. Essay / Uraian
+        else {
+          bodyHTML = `
+            <div class="mt-2 space-y-3">
+              <div class="border-b border-dotted border-slate-400"></div>
+              <div class="border-b border-dotted border-slate-400"></div>
+              <div class="border-b border-dotted border-slate-400"></div>
+            </div>
+          `;
+        }
+
+        questionsHTML += `
+          <div class="question-item flex items-start gap-1.5" style="font-size:${fontSize}pt;">
+            <span class="font-bold min-w-[18px] text-right shrink-0">${num}.</span>
+            <div class="flex-1 min-w-0">
+              <div class="leading-snug text-justify">${esc(q.pertanyaan || '')}${badgeHTML}</div>
+              ${imageHTML}
+              ${bodyHTML}
+            </div>
+          </div>
+        `;
+      });
+
+      if (!appState.questions.length) {
+        questionsHTML = `<div class="text-center text-slate-400 py-10 text-xs">Belum ada soal. Masukkan JSON di tab Input JSON.</div>`;
+      }
+
+      // Render Halaman Kunci Jawaban (Terpisah Otomatis ke Halaman Baru)
+      let answerKeyHTML = '';
+      if (showAnswerKey && appState.questions.length > 0) {
+        const keyRows = appState.questions.map((q, idx) => {
+          const tipe = (q.tipe || (q.opsi ? 'pg' : 'essay')).toUpperCase();
+          const keyStr = esc(formatKeyDisplay(q.kunci));
+          const pemb = showExplanation ? `<td class="border border-slate-400 px-2 py-1 text-[0.88em]">${esc(q.pembahasan || '-')}</td>` : '';
+          return `
+            <tr>
+              <td class="border border-slate-400 px-2 py-1 text-center font-bold w-10">${idx + 1}</td>
+              <td class="border border-slate-400 px-2 py-1 text-center text-[0.85em] w-20">${tipe}</td>
+              <td class="border border-slate-400 px-2 py-1 font-bold text-indigo-900 text-center w-28">${keyStr}</td>
+              ${pemb}
+            </tr>
+          `;
+        }).join('');
+
+        answerKeyHTML = `
+          <div class="print-divider-preview h-6 bg-slate-200/80 -mx-[14mm] my-6 flex items-center justify-center text-[10px] font-bold tracking-widest text-slate-500 uppercase">
+            — Batas Halaman Otomatis: Kunci Jawaban Mulai di Halaman Baru —
+          </div>
+          <div class="answer-key-page pt-2">
+            <div class="border-b-2 border-slate-900 pb-2 mb-4 flex items-center justify-between gap-4">
+              <div>
+                <h2 class="text-base font-extrabold uppercase tracking-wide">KUNCI JAWABAN & ${showExplanation ? 'PEMBAHASAN' : 'PEDOMAN'}</h2>
+                <p class="text-[11px] text-slate-700">${judul} • ${mapel} • ${sekolah}</p>
+              </div>
+              <div class="text-right text-[10px] text-slate-600">
+                <div>Total Soal: <strong>${appState.questions.length}</strong></div>
+                <div>Dokumen: <strong>${kelas}</strong></div>
+              </div>
+            </div>
+            <table class="w-full border-collapse text-[9pt]">
+              <thead>
+                <tr class="bg-slate-100">
+                  <th class="border border-slate-400 px-2 py-1.5 text-center w-10">No</th>
+                  <th class="border border-slate-400 px-2 py-1.5 text-center w-20">Tipe</th>
+                  <th class="border border-slate-400 px-2 py-1.5 text-center w-28">Kunci</th>
+                  ${showExplanation ? '<th class="border border-slate-400 px-2 py-1.5 text-left">Pembahasan / Keterangan</th>' : ''}
+                </tr>
+              </thead>
+              <tbody>${keyRows}</tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      // Gabungkan seluruh dokumen ke dalam 1 lembar simulasi
+      paperRoot.innerHTML = `
+        <article class="paper-sheet ${sizeClass} ${fontClass}">
+          <!-- Tanda Air di Layar -->
+          <div class="watermark-layer-screen">${buildWatermarkHTML(false)}</div>
+
+          <!-- Konten Utama -->
+          <div class="paper-content-layer">
+            <!-- Kop Surat -->
+            <header class="flex items-center justify-between gap-3">
+              ${logoLeftHTML}
+              <div class="flex-1 text-center leading-tight">
+                ${instansi ? `<div class="text-[9.5pt] font-bold tracking-wide uppercase">${instansi}</div>` : ''}
+                <div class="text-[13pt] font-extrabold uppercase tracking-wide mt-0.5">${sekolah}</div>
+                ${alamat ? `<div class="text-[8pt] text-slate-700 mt-0.5">${alamat}</div>` : ''}
+              </div>
+              ${logoRightHTML}
+            </header>
+            <div class="kop-divider"></div>
+
+            <!-- Banner Judul Ujian -->
+            <div class="rounded-md px-3 py-1.5 text-center mb-2.5" style="${bannerStyle}">
+              <div class="text-[10.5pt] font-extrabold uppercase tracking-wide">${judul}</div>
+              <div class="text-[8.5pt] font-semibold">Tahun Ajaran ${tahun}</div>
+            </div>
+
+            <!-- Tabel Identitas Ujian -->
+            <table class="w-full text-[8.5pt] mb-2 border-collapse">
+              <tr>
+                <td class="w-[18%] font-semibold py-0.5">Mata Pelajaran</td>
+                <td class="w-[32%] py-0.5">: ${mapel}</td>
+                <td class="w-[18%] font-semibold py-0.5">Hari / Tanggal</td>
+                <td class="w-[32%] py-0.5">: ${tanggal}</td>
+              </tr>
+              <tr>
+                <td class="font-semibold py-0.5">Kelas / Paket</td>
+                <td class="py-0.5">: ${kelas}</td>
+                <td class="font-semibold py-0.5">Alokasi Waktu</td>
+                <td class="py-0.5">: ${waktu}</td>
+              </tr>
+            </table>
+
+            <!-- Kotak Identitas Peserta -->
+            ${showStudentBox ? `
+              <div class="grid grid-cols-3 gap-3 border border-slate-800 rounded px-2.5 py-1.5 mb-2.5 text-[8.5pt]">
+                <div><span class="font-semibold">Nama Peserta:</span> _________________</div>
+                <div><span class="font-semibold">No. Peserta / NIS:</span> _____________</div>
+                <div><span class="font-semibold">Kelas / Ruang:</span> ________________</div>
+              </div>
+            ` : ''}
+
+            <!-- Petunjuk Umum -->
+            ${petunjuk ? `
+              <div class="text-[8pt] bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 mb-3 leading-snug">
+                <strong>Petunjuk Umum:</strong> ${petunjuk}
+              </div>
+            ` : ''}
+
+            <!-- Area Soal -->
+            <div class="${colClass}">
+              ${questionsHTML}
+            </div>
+
+            <!-- Area Kunci Jawaban (Halaman Baru Otomatis) -->
+            ${answerKeyHTML}
+          </div>
+        </article>
+      `;
+    }
+
+    // Print / Unduh PDF
+    function handlePrintPDF() {
+      showToast('Membuka jendela cetak — pilih "Save as PDF" untuk mengunduh.');
+      setTimeout(() => {
+        window.print();
+      }, 250);
+    }
+
+    // Modal Bantuan Prompt AI
+    function openHelpModal() {
+      document.getElementById('aiPromptText').textContent = aiPromptTemplate;
+      const modal = document.getElementById('helpModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+    function closeHelpModal() {
+      const modal = document.getElementById('helpModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+    function copyAiPrompt() {
+      const text = document.getElementById('aiPromptText').textContent;
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast('Template prompt AI berhasil disalin!');
+    }
+
+    // Inisialisasi awal
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('jsonInput').value = JSON.stringify(mixedSampleQuestions, null, 2);
+      handleJsonChange();
+    });
+  </script>
+</body>
+</html>
