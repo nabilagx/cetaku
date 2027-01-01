@@ -58,9 +58,34 @@
       column-count: 2;
       column-gap: 7mm;
       column-rule: 1px solid #cbd5e1;
+      width: 100%;
     }
     .exam-one-col {
       column-count: 1;
+      width: 100%;
+    }
+
+    /* Pastikan tabel di dalam soal (B/S & Menjodohkan) tidak pernah meluber ke kanan */
+    .question-item table {
+      table-layout: fixed;
+      width: 100%;
+    }
+    .question-item td, .question-item th {
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+    }
+
+    /* Mode khusus saat proses Unduh PDF agar presisi 100% tanpa terpotong */
+    .paper-sheet.pdf-exporting {
+      padding: 0 !important;
+      margin: 0 !important;
+      min-height: auto !important;
+      box-shadow: none !important;
+      border: none !important;
+      background: #ffffff !important;
+    }
+    .paper-sheet.pdf-exporting .exam-two-col {
+      column-gap: 5mm !important;
     }
 
     /* Cegah soal terpotong di tengah kolom atau halaman */
@@ -1189,7 +1214,7 @@
         const imgUrl = (q.gambar || q.image || '').trim();
         const imageHTML = imgUrl ? `
           <div class="my-1.5">
-            <img src="${esc(imgUrl)}" alt="Gambar soal ${num}" referrerpolicy="no-referrer"
+            <img src="${esc(imgUrl)}" alt="Gambar soal ${num}" referrerpolicy="no-referrer" crossorigin="anonymous"
               class="max-w-full max-h-48 h-auto object-contain rounded border border-slate-200 bg-white"
               onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='block';" />
             <div style="display:none;" class="text-[8pt] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
@@ -1482,6 +1507,12 @@
       if (divider) divider.style.display = 'none';
       if (screenFooter) screenFooter.style.display = 'none';
 
+      // Kunci lebar elemen tepat sesuai area cetak (lebar kertas dikurangi margin 10mm kiri & kanan)
+      const prevWidth = paperEl.style.width;
+      const printableWidth = paperSize === 'f4' ? '195mm' : '190mm';
+      paperEl.classList.add('pdf-exporting');
+      paperEl.style.width = printableWidth;
+
       // Ubah tampilan tombol menjadi loading
       const origHTML = btn.innerHTML;
       btn.disabled = true;
@@ -1496,8 +1527,11 @@
         html2canvas: {
           scale: 2,
           useCORS: true,
+          allowTaint: false,
           letterRendering: true,
-          scrollY: 0
+          scrollX: 0,
+          scrollY: 0,
+          windowWidth: paperEl.scrollWidth
         },
         jsPDF: { unit: 'mm', format: jsPdfFormat, orientation: 'portrait' },
         pagebreak: {
@@ -1535,6 +1569,8 @@
         console.error(err);
         showToast('Gagal membuat PDF langsung. Coba tombol Print.', true);
       } finally {
+        paperEl.classList.remove('pdf-exporting');
+        paperEl.style.width = prevWidth;
         if (divider) divider.style.display = '';
         if (screenFooter) screenFooter.style.display = '';
         btn.disabled = false;
