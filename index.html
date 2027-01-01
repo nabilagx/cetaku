@@ -12,6 +12,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Serif:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+  <!-- Font Awesome 6.5.1 untuk Ikon Media Sosial & Website -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
   <style>
     /* Pengaturan dasar UI */
@@ -1142,15 +1144,15 @@
       const showSocialInKop = document.getElementById('showSocialInKop').checked;
       const showSocialFootnote = document.getElementById('showSocialFootnote').checked;
 
-      // Susun daftar media sosial & website yang terisi
+      // Susun daftar media sosial & website yang terisi dengan ikon Font Awesome
       const socialItems = [];
-      if (socIg) socialItems.push(`IG: ${socIg}`);
-      if (socFb) socialItems.push(`FB: ${socFb}`);
-      if (socTt) socialItems.push(`TikTok: ${socTt}`);
-      if (socYt) socialItems.push(`YT: ${socYt}`);
-      if (socWeb) socialItems.push(`Web: ${socWeb}`);
+      if (socIg) socialItems.push(`<span class="inline-flex items-center gap-1"><i class="fa-brands fa-instagram text-pink-600"></i> ${socIg}</span>`);
+      if (socFb) socialItems.push(`<span class="inline-flex items-center gap-1"><i class="fa-brands fa-facebook text-blue-600"></i> ${socFb}</span>`);
+      if (socTt) socialItems.push(`<span class="inline-flex items-center gap-1"><i class="fa-brands fa-tiktok text-slate-900"></i> ${socTt}</span>`);
+      if (socYt) socialItems.push(`<span class="inline-flex items-center gap-1"><i class="fa-brands fa-youtube text-red-600"></i> ${socYt}</span>`);
+      if (socWeb) socialItems.push(`<span class="inline-flex items-center gap-1"><i class="fa-solid fa-globe text-indigo-600"></i> ${socWeb}</span>`);
       const socialLineHTML = socialItems.length > 0
-        ? socialItems.map(item => `<span>${item}</span>`).join(' <span class="text-slate-400">•</span> ')
+        ? socialItems.join(' <span class="text-slate-400">•</span> ')
         : '';
 
       const judul = esc(document.getElementById('judulUjian').value);
@@ -1214,7 +1216,7 @@
         const imgUrl = (q.gambar || q.image || '').trim();
         const imageHTML = imgUrl ? `
           <div class="my-1.5">
-            <img src="${esc(imgUrl)}" alt="Gambar soal ${num}" referrerpolicy="no-referrer" crossorigin="anonymous"
+            <img src="${esc(imgUrl)}" alt="Gambar soal ${num}" referrerpolicy="no-referrer" loading="eager"
               class="max-w-full max-h-48 h-auto object-contain rounded border border-slate-200 bg-white"
               onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='block';" />
             <div style="display:none;" class="text-[8pt] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
