@@ -1501,17 +1501,33 @@
       });
       const footerText = socialItems.join('  •  ');
 
-      // Sembunyikan divider preview & footnote layar sementara saat render PDF
-      const divider = paperEl.querySelector('.print-divider-preview');
-      const screenFooter = paperEl.querySelector('.screen-footnote');
-      if (divider) divider.style.display = 'none';
-      if (screenFooter) screenFooter.style.display = 'none';
-
-      // Kunci lebar elemen tepat sesuai area cetak (lebar kertas dikurangi margin 10mm kiri & kanan)
-      const prevWidth = paperEl.style.width;
+      // Buat wrapper sementara di luar flexbox/sidebar agar hasil 100% presisi sesuai preview
       const printableWidth = paperSize === 'f4' ? '195mm' : '190mm';
-      paperEl.classList.add('pdf-exporting');
-      paperEl.style.width = printableWidth;
+      const wrapper = document.createElement('div');
+      wrapper.style.position = 'fixed';
+      wrapper.style.top = '0';
+      wrapper.style.left = '0';
+      wrapper.style.width = printableWidth;
+      wrapper.style.background = '#ffffff';
+      wrapper.style.zIndex = '-1';
+      wrapper.style.overflow = 'visible';
+
+      const clone = paperEl.cloneNode(true);
+      clone.classList.add('pdf-exporting');
+      clone.style.width = printableWidth;
+      clone.style.maxWidth = printableWidth;
+      clone.style.margin = '0';
+      clone.style.padding = '0';
+      clone.style.boxShadow = 'none';
+
+      // Hapus divider preview & footnote layar hanya pada salinan PDF
+      const divider = clone.querySelector('.print-divider-preview');
+      const screenFooter = clone.querySelector('.screen-footnote');
+      if (divider) divider.remove();
+      if (screenFooter) screenFooter.remove();
+
+      wrapper.appendChild(clone);
+      document.body.appendChild(wrapper);
 
       // Ubah tampilan tombol menjadi loading
       const origHTML = btn.innerHTML;
@@ -1531,7 +1547,8 @@
           letterRendering: true,
           scrollX: 0,
           scrollY: 0,
-          windowWidth: paperEl.scrollWidth
+          x: 0,
+          y: 0
         },
         jsPDF: { unit: 'mm', format: jsPdfFormat, orientation: 'portrait' },
         pagebreak: {
@@ -1542,7 +1559,9 @@
       };
 
       try {
-        const worker = html2pdf().set(opt).from(paperEl).toPdf();
+        // Beri waktu 1 frame agar browser menyelesaikan layout clone sebelum dirender
+        await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 120)));
+        const worker = html2pdf().set(opt).from(clone).toPdf();
         await worker.get('pdf').then(pdf => {
           const totalPages = pdf.internal.getNumberOfPages();
           const pageW = pdf.internal.pageSize.getWidth();
@@ -1569,10 +1588,7 @@
         console.error(err);
         showToast('Gagal membuat PDF langsung. Coba tombol Print.', true);
       } finally {
-        paperEl.classList.remove('pdf-exporting');
-        paperEl.style.width = prevWidth;
-        if (divider) divider.style.display = '';
-        if (screenFooter) screenFooter.style.display = '';
+        if (wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
         btn.disabled = false;
         btn.innerHTML = origHTML;
       }
