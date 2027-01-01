@@ -1501,24 +1501,21 @@
       });
       const footerText = socialItems.join('  •  ');
 
-      // Buat wrapper sementara di luar flexbox/sidebar agar hasil 100% presisi sesuai preview
-      const printableWidth = paperSize === 'f4' ? '195mm' : '190mm';
-      const wrapper = document.createElement('div');
-      wrapper.style.position = 'fixed';
-      wrapper.style.top = '0';
-      wrapper.style.left = '0';
-      wrapper.style.width = printableWidth;
-      wrapper.style.background = '#ffffff';
-      wrapper.style.zIndex = '-1';
-      wrapper.style.overflow = 'visible';
+      // Gunakan lebar piksel presisi (96dpi): A4 (190mm) = 718px, F4 (195mm) = 737px
+      const isF4 = paperSize === 'f4';
+      const printableWidthPx = isF4 ? 737 : 718;
+      const printableWidthMm = isF4 ? '195mm' : '190mm';
 
+      // Buat salinan bersih (detached) agar html2pdf memasukkannya langsung ke container internalnya di posisi (0,0)
       const clone = paperEl.cloneNode(true);
       clone.classList.add('pdf-exporting');
-      clone.style.width = printableWidth;
-      clone.style.maxWidth = printableWidth;
+      clone.style.width = printableWidthMm;
+      clone.style.maxWidth = printableWidthMm;
       clone.style.margin = '0';
       clone.style.padding = '0';
       clone.style.boxShadow = 'none';
+      clone.style.position = 'static';
+      clone.style.transform = 'none';
 
       // Hapus divider preview & footnote layar hanya pada salinan PDF
       const divider = clone.querySelector('.print-divider-preview');
@@ -1526,16 +1523,13 @@
       if (divider) divider.remove();
       if (screenFooter) screenFooter.remove();
 
-      wrapper.appendChild(clone);
-      document.body.appendChild(wrapper);
-
       // Ubah tampilan tombol menjadi loading
       const origHTML = btn.innerHTML;
       btn.disabled = true;
       btn.innerHTML = '<span>Membuat PDF...</span>';
       showToast('Sedang memproses file PDF, mohon tunggu...');
 
-      const jsPdfFormat = paperSize === 'f4' ? [215, 330] : 'a4';
+      const jsPdfFormat = isF4 ? [215, 330] : 'a4';
       const opt = {
         margin: [10, 10, 14, 10],
         filename: filename,
@@ -1547,8 +1541,8 @@
           letterRendering: true,
           scrollX: 0,
           scrollY: 0,
-          x: 0,
-          y: 0
+          width: printableWidthPx,
+          windowWidth: 1024
         },
         jsPDF: { unit: 'mm', format: jsPdfFormat, orientation: 'portrait' },
         pagebreak: {
@@ -1559,8 +1553,7 @@
       };
 
       try {
-        // Beri waktu 1 frame agar browser menyelesaikan layout clone sebelum dirender
-        await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 120)));
+        // Kirim clone langsung ke html2pdf tanpa wrapper tambahan
         const worker = html2pdf().set(opt).from(clone).toPdf();
         await worker.get('pdf').then(pdf => {
           const totalPages = pdf.internal.getNumberOfPages();
@@ -1588,7 +1581,6 @@
         console.error(err);
         showToast('Gagal membuat PDF langsung. Coba tombol Print.', true);
       } finally {
-        if (wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
         btn.disabled = false;
         btn.innerHTML = origHTML;
       }
